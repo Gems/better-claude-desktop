@@ -1,0 +1,13 @@
+{
+  "name": "better-claude-desktop",
+  "owner": {
+    "name": "Gems"
+  },
+  "plugins": [
+    {
+      "name": "better-claude-desktop",
+      "description": "Small changes to how the Claude desktop app works. It answers the app's child-session wake-ups in the parent session without the model, and keeps the child-session notes in the session history.",
+      "source": "./"
+    }
+  ]
+}
