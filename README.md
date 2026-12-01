@@ -50,3 +50,7 @@ From the repository root:
 ```sh
 claude plugin test .
 ```
+
+## License
+
+The project uses the MIT license. See [LICENSE](LICENSE).
