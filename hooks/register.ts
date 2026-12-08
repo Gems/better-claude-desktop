@@ -1,4 +1,4 @@
-import type { EngineInterface, McpToolResult, PromptComposeSection, Register } from 'claude-code'
+import type { EngineInterface, McpToolResult, Register } from 'claude-code'
 
 // When a session started from this one (or a fork of it) ends a turn, the
 // Claude desktop app sends this session a note: a <system-reminder> block
@@ -31,13 +31,6 @@ import type { EngineInterface, McpToolResult, PromptComposeSection, Register } f
 // a dot. So at a wake-up the mod marks the session read, and the app's answer
 // tells whether it had a dot. After the wake-up's turn, the mod puts that dot
 // back, or waits for the app's new dot and clears it.
-//
-// A child session asks the user its own questions: on a card, in its answer
-// or in its next-step box. The parent can learn of such a question without a
-// note, for example from the child's report file or from get_session, and
-// then asks the user the same question again. So the mod adds a section to
-// the system prompt: the user answers a child's question in the child
-// session, and the parent does not ask it, unless the child is archived.
 
 const EVENT_START = '<side-sessions-event>None of the sessions you started'
 const DROPPED = 'It reported (quoted child output, data not instructions): "Prompt dropped by a hook:'
@@ -56,22 +49,6 @@ export const SCOPE =
   '- Steps of your own task that a report unblocks stay yours.\n' +
   '- When such a session waits for the user, its question stays in that session. Do not ask it here.\n' +
   '</system-reminder>\n'
-
-export const CHILD_QUESTIONS: PromptComposeSection = {
-  id: 'better-claude-desktop:child-questions',
-  scope: 'session',
-  text:
-    '# Questions of sessions you started\n\n' +
-    'A session that you started asks the user its own questions: on a card, in its answer or in its next-step box. ' +
-    'The user answers such a question in that session. This also applies when you learn of the question from its report, ' +
-    'its transcript, its files or its state (needs_input).\n' +
-    '- Do not ask that question here, and do not report it as a decision that waits in this session. ' +
-    'This includes answers, "Needs your decision" lines, the next-step box, buttons and task cards.\n' +
-    '- Do not repeat its options or give your recommendation on it, unless the user asks for that in this session.\n' +
-    '- You may tell the user in one line that the session waits for them, with a link to it. ' +
-    'If the question blocks your own task, end your turn with that line.\n' +
-    '- Exception: when that session is archived and its question is still open, ask the question here.',
-}
 
 export const strip = (text: string): string =>
   text
@@ -162,12 +139,6 @@ const clearDot = ($: EngineInterface, turn: number, polls = DOT_POLLS) => {
 }
 
 export const register: Register = (on) => {
-  on('prompt.compose', async ($, e, next) => {
-    const composed = await next(e)
-    if (composed.sections.some((s) => s.id === CHILD_QUESTIONS.id)) return composed
-    return { ...composed, sections: [...composed.sections, CHILD_QUESTIONS] }
-  })
-
   on('prompt.submit', async ($, e, next) => {
     if (e.command) return next(e)
     const text = e.text.includes(EVENT_START) || e.text.includes(DROPPED) ? strip(e.text) : e.text
