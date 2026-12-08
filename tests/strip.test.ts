@@ -1,6 +1,6 @@
 import type { On } from 'claude-code'
 import { expect, test, type Engine } from 'claude-code/testing'
-import { SCOPE } from '../hooks/register'
+import { NUDGE, QUIET, SCOPE } from '../hooks/register'
 
 const NOTE =
   '<system-reminder>\nThe session "Child task" you started (local_00000000-0000-0000-0000-000000000001) finished a turn (branch "claude/child"). ' +
@@ -32,6 +32,7 @@ const engine = ($: Engine, on: On) => {
     return { text: e.text }
   })
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
   on('turn.step', async function* (_, e) {
     calls.model += 1
     yield { kind: 'text', index: 0, text: 'From the model.' }
@@ -43,10 +44,10 @@ const engine = ($: Engine, on: On) => {
 
 const both = (text: string) => ({ streamed: text, answer: text })
 
-// The first model request of turn t1, read to its end: the text it streamed,
-// and the answer it returned.
-const step = async ($: Engine) => {
-  const stream = $.turn.step({ turnId: 't1', index: 0, model: 'claude', messageCount: 1 })
+// A model request of turn t1, read to its end: the text it streamed, and the
+// answer it returned.
+const step = async ($: Engine, index = 0) => {
+  const stream = $.turn.step({ turnId: 't1', index, model: 'claude', messageCount: 1 })
   let streamed = ''
   for (let r = await stream.next(); ; r = await stream.next()) {
     if (r.done) return { streamed, answer: r.value.answer }
@@ -62,20 +63,52 @@ test('notes before the user prompt stay with the scope rule after them, and the 
   expect(calls.model).toBe(1)
 })
 
-test('a wake-up enters with the scope rule and without its event, and the mod answers it without the model', async ($, on) => {
+test('a wake-up enters with the scope rule and without its event, and the mod answers it with no text', async ($, on) => {
   const calls = engine($, on)
   const r = await $.prompt.submit(app(NOTE + FORK_NOTE + LINKED + EVENT))
   expect(r.text).toBe((NOTE + FORK_NOTE + SCOPE + LINKED).trim())
-  expect(await step($)).toEqual(both('Child task: finished a turn.\nChild task (fork): ended its turn with an error.'))
+  expect(await step($)).toEqual(both(''))
   expect(calls.model).toBe(0)
 })
 
-test('a wake-up with no note on a turn gets a short answer', async ($, on) => {
+test('a wake-up with no note on a turn gets no text', async ($, on) => {
   const calls = engine($, on)
   const r = await $.prompt.submit(app(ARCHIVED + LINKED + EVENT))
   expect(r.text).toBe((ARCHIVED + LINKED).trim())
-  expect(await step($)).toEqual(both('Noted.'))
+  expect(await step($)).toEqual(both(''))
   expect(calls.model).toBe(0)
+})
+
+// The note that the engine adds after a step with no text.
+const nudge = ($: Engine, uuid: string) =>
+  $.session.append({
+    message: { type: 'user', role: 'user', isMeta: true, content: [{ type: 'text', text: `${NUDGE} Please continue.]` }] },
+    door: 'note',
+    origin: { kind: 'engine' },
+    uuid,
+  })
+
+const done = ($: Engine) =>
+  $.turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' })
+
+test("the engine's note in a wake-up's turn gets the quiet text, and its next step gets no text", async ($, on) => {
+  const calls = engine($, on)
+  await $.prompt.submit(app(NOTE + LINKED + EVENT))
+  await step($)
+  expect((await nudge($, 'n1')).message?.content).toEqual([{ type: 'text', text: QUIET }])
+  expect(await step($, 1)).toEqual(both(''))
+  expect(calls.model).toBe(0)
+})
+
+test("after a wake-up's turn, the engine's note and the model's steps stay as they are", async ($, on) => {
+  const calls = engine($, on)
+  await $.prompt.submit(app(NOTE + LINKED + EVENT))
+  await step($)
+  await done($)
+  await $.prompt.submit(user('Go on.'))
+  expect((await nudge($, 'n2')).message?.content).toEqual([{ type: 'text', text: `${NUDGE} Please continue.]` }])
+  expect(await step($)).toEqual(both('From the model.'))
+  expect(calls.model).toBe(1)
 })
 
 test('a wake-up merged with a user prompt loses only the event, and the model answers', async ($, on) => {

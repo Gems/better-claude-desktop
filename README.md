@@ -9,7 +9,8 @@ When a session that you started from another session (or a fork) ends a turn, th
 This mod answers the wake-ups itself, without the model, keeps the notes, and keeps the child's work in the child session:
 
 - Its `prompt.submit` hook removes the app's `<side-sessions-event>` block. If the prompt then holds only `<system-reminder>` blocks, it is a wake-up: the notes go in, and the mod answers that turn.
-- Its `turn.step` hook answers the wake-up's turn with one line for each child session's turn, for example `Child task: finished a turn.`, or `Noted.` when no note is on a turn. No model request is sent.
+- Its `turn.step` hook answers the wake-up's turn with no text, so the session gets no new row. No model request is sent.
+- After a step with no text, the engine adds a note that asks the model to continue, and starts one more step. The mod answers that step with no text too. Its `session.append` hook replaces the note's text with a short reminder: the notes need no answer.
 - The notes stay in the session history, and the notes before your own prompt stay too. When you go on in the parent session, it knows how its child sessions got on.
 - It removes a note whose whole report is "Prompt dropped by a hook: ...". Such a note comes from a child session that runs an older version of this mod, and it holds nothing.
 - After the last note on a child session's turn, it adds one `<system-reminder>`: while a child session is not archived, it owns the work in its report (findings, fixes, branch, pull request). The parent session uses the report as context and folds the child's changes into its later advice. It does not offer that work in its answers, buttons or task cards, and the suggested next prompt (Tab) does not either. It does that work only when you ask for it in the parent session.
@@ -20,9 +21,10 @@ It does not touch the linked-session list, the "archived" and "stopped" notices,
 
 Limits:
 
-- The session shows each wake-up as a message row, with the mod's answer under it.
+- The app does not show the wake-up's prompt: it holds only reminder blocks.
 - The wake-up's turn runs the turn-end (Stop) hooks of your settings.
-- In a child session that started sessions of its own, the mod's answer is that turn's report: the app sends it to the parent session as a note.
+- In a child session that started sessions of its own, the wake-up's turn has no text. So that turn gives no report to the parent session's note.
+- The mod finds the engine's note by its English text (`[Your previous response had no visible output.`). If the engine changes this text, the note stays in the history as it is.
 - While a turn runs, the app reports the session as working, also when it has a dot. So at a wake-up the mod marks the session read, and the app's answer tells whether it had a dot. After the wake-up's turn, the mod puts that dot back.
 - The mod knows the app's answer only by its English text (`Marked the session read.`, `The session was already read.`). If the app changes this text, the mod leaves the dot alone.
 - After the wake-up's turn, the mod checks the session's state 4 times a second for 5 seconds, and clears the dot when it appears. The dot can show for a moment. A dot that the app sets later stays.
