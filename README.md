@@ -13,6 +13,7 @@ This mod answers the wake-ups itself, without the model, keeps the notes, and ke
 - The notes stay in the session history, and the notes before your own prompt stay too. When you go on in the parent session, it knows how its child sessions got on.
 - It removes a note whose whole report is "Prompt dropped by a hook: ...". Such a note comes from a child session that runs an older version of this mod, and it holds nothing.
 - After the last note on a child session's turn, it adds one `<system-reminder>`: while a child session is not archived, it owns the work in its report (findings, fixes, branch, pull request). The parent session uses the report as context and folds the child's changes into its later advice. It does not offer that work in its answers, buttons or task cards, and the suggested next prompt (Tab) does not either. It does that work only when you ask for it in the parent session.
+- A child session asks you its own questions: on a card, in its answer or in its next-step box. The mod adds a section to the system prompt of every session: you answer such a question in the child session, and the parent session does not ask it again. The parent does not ask it as "Needs your decision", in its next-step box, in buttons or in task cards, and it does not repeat the options or give its own recommendation. It may say in one line that the child session waits for you, with a link. The rule holds also when the parent learns of the question without a note, for example from the child's report file or its state. Exception: when the child session is archived and its question is still open, the parent asks it.
 - It clears the unread dot that the app puts in the sidebar after the wake-up's turn. A dot from before the wake-up stays: you have not read the turn before it. The mod uses the app's MCP servers `ccd_sidebar` and `ccd_session_mgmt` for this.
 
 It does not touch the linked-session list, the "archived" and "stopped" notices, or explicit `SendMessage` reports from a child session.
@@ -25,6 +26,7 @@ Limits:
 - While a turn runs, the app reports the session as working, also when it has a dot. So at a wake-up the mod marks the session read, and the app's answer tells whether it had a dot. After the wake-up's turn, the mod puts that dot back.
 - The mod knows the app's answer only by its English text (`Marked the session read.`, `The session was already read.`). If the app changes this text, the mod leaves the dot alone.
 - After the wake-up's turn, the mod checks the session's state 4 times a second for 5 seconds, and clears the dot when it appears. The dot can show for a moment. A dot that the app sets later stays.
+- The rule for child questions is an instruction to the model, not a filter. Like any change to the system prompt, it takes effect in an open session at its next model request, and that request does not use the prompt cache once.
 - The child-scope reminder is an instruction to the model, not a filter. The engine makes the suggested next prompt with its own model call on the session history, so the reminder steers that suggestion but cannot block it.
 
 ## Install
